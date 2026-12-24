@@ -62,9 +62,9 @@ jobs:
       - name: Build FilmCraft CLI without optional Whisper model support
         shell: bash
         env:
-          CRAFT_FONTS_DIR: \${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
           CRAFT_FONTS_REQUIRED: "1"
-          CARGO_TARGET_DIR: \${{ runner.temp }}/filmcraft-cli-target
+          CARGO_TARGET_DIR: ${{ runner.temp }}/filmcraft-cli-target
         run: |
           set -euo pipefail
           cd filmcraft-src
