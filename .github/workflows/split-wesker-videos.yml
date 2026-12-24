@@ -27,9 +27,9 @@ jobs:
             --name wesker-new-youtube-source-videos \
             --dir "$RUNNER_TEMP/wesker-incoming"
           find "$RUNNER_TEMP/wesker-incoming" -maxdepth 2 -type f -printf '%p %s bytes\\n'
-          test -s "$RUNNER_TEMP/wesker-incoming/source_archive_manifest.json"
-          cp "$RUNNER_TEMP/wesker-incoming/source_archive_manifest.json" chunks/
-          cp "$RUNNER_TEMP/wesker-incoming/README.md" chunks/
+          test -s "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/source_archive_manifest.json"
+          cp "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/source_archive_manifest.json" chunks/
+          cp "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/README.md" chunks/
 
       - name: Verify all MP4 files and split into 200 MiB transfer chunks
         shell: bash
@@ -38,7 +38,7 @@ jobs:
           python - <<'PY'
           import hashlib, json, os
           from pathlib import Path
-          root=Path(os.environ["RUNNER_TEMP"])/"wesker-incoming"
+          root=Path(os.environ["RUNNER_TEMP"])/"wesker-incoming"/"wesker-youtube-source-archive"
           manifest=json.loads((root/"source_archive_manifest.json").read_text())
           assert manifest.get("status")=="complete", manifest.get("status")
           assert manifest.get("completed_sources")==3, manifest.get("completed_sources")
@@ -52,9 +52,9 @@ jobs:
               assert h.hexdigest()==item["file_sha256"], (p.name,"SHA-256 mismatch")
               print("SOURCE_INTEGRITY_PASS",p.name,p.stat().st_size,h.hexdigest(),flush=True)
           PY
-          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker_solo_all_maps.mp4" "chunks/maps_"
-          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker_solo_room_of_doom.mp4" "chunks/room_"
-          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker_all_cutscenes.mp4" "chunks/cuts_"
+          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/wesker_solo_all_maps.mp4" "chunks/maps_"
+          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/wesker_solo_room_of_doom.mp4" "chunks/room_"
+          split -d -a 3 -b 200M "$RUNNER_TEMP/wesker-incoming/wesker-youtube-source-archive/wesker_all_cutscenes.mp4" "chunks/cuts_"
           find chunks -maxdepth 1 -type f -printf '%f %s bytes\\n' | sort
           test "$(find chunks -name 'maps_*' | wc -l)" -eq 8
           test "$(find chunks -name 'room_*' | wc -l)" -eq 2
