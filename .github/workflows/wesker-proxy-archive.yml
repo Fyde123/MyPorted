@@ -1,0 +1,66 @@
+name: Download New Wesker Video Sources via Invidious Proxy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/wesker-proxy-archive.yml"
+      - "archive_wesker_sources.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wesker-proxy-source-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    name: Download and verify complete source videos
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out downloader
+        uses: actions/checkout@v4
+
+      - name: Verify FFmpeg tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          ffmpeg -version | head -n 2
+          ffprobe -version | head -n 2
+
+      - name: Download full YouTube videos through the proven Invidious proxy
+        shell: bash
+        run: |
+          set -o pipefail
+          python archive_wesker_sources.py 2>&1 | tee wesker-proxy-download.log
+
+      - name: Publish archive report
+        if: always()
+        shell: bash
+        run: |
+          if [ -f wesker-youtube-source-archive/source_archive_manifest.json ]; then
+            cat wesker-youtube-source-archive/source_archive_manifest.json >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No archive manifest was produced." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Preserve verified MP4 files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wesker-new-youtube-source-videos
+          path: |
+            wesker-youtube-source-archive/*.mp4
+            wesker-youtube-source-archive/source_archive_manifest.json
+            wesker-youtube-source-archive/README.md
+            wesker-proxy-download.log
+          if-no-files-found: warn
+          retention-days: 1
+          compression-level: 0
