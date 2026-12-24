@@ -14,9 +14,6 @@ INSTANCES = (
 CHUNK = 8 * 1024 * 1024
 RETRIES = 5
 SOURCES = [
-    {"name":"wesker_melee_dedicated","id":"LO8V2A_jOHw","hint":"wesker","expected":"Resident Evil 5 - Albert Wesker Melee Moves","policy":"dedicated_wesker_reference_candidate"},
-    {"name":"wesker_dash_dedicated","id":"5lhVXx06wM4","hint":"wesker","expected":"Resident Evil 5 / Biohazard 5 - Albert Wesker's Dash Attack (Special Moves)","policy":"dedicated_wesker_reference_candidate"},
-    {"name":"wesker_mixed_compilation_review_only","id":"7S4Jkuqqr3U","hint":"wesker","expected":"RESIDENT EVIL 5 - Best Villain (Albert Wesker) - Combat Moves","policy":"review_only_mixed_actors_excluded_from_training"},
     {"name":"wesker_solo_all_maps","id":"zl_fONF65lk","hint":"wesker","expected":"Resident Evil 5 - The Mercenaries - All Maps on Solo with Wesker","policy":"solo_wesker_player_candidate_enemies_not_wesker"},
     {"name":"wesker_solo_room_of_doom","id":"U7uzHgWO7xg","hint":"wesker","expected":"The Mercenaries Room of Doom Solo 761k Wesker | Resident Evil 5 PC","policy":"solo_wesker_player_candidate_stage_mod_enemies_not_wesker"},
     {"name":"wesker_all_cutscenes","id":"JUteDaWlhA4","hint":"wesker","expected":"Resident Evil 5- All Albert Wesker CutScenes 1080p 60Fps","policy":"cutscene_review_only_actor_isolation_required"},
