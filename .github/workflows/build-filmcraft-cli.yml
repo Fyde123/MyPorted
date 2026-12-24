@@ -1,0 +1,88 @@
+name: Build FilmCraft Headless CLI for Verified Wesker Editing
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-filmcraft-cli.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      FILMCRAFT_SOURCE_SHA: 323d3456cd12bc3e4134421c413b636dd5064d9b
+    steps:
+      - name: Check out exact FilmCraft Nightly source
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/filmcraft
+          ref: 323d3456cd12bc3e4134421c413b636dd5064d9b
+          path: filmcraft-src
+
+      - name: Check out the matching font assets
+        uses: actions/checkout@v4
+        with:
+          repository: storytold/craft-fonts
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+          path: craft-fonts
+          persist-credentials: false
+
+      - name: Install native build dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends \
+            build-essential pkg-config libasound2-dev libxkbcommon-dev \
+            libwayland-dev libx11-dev libxcb1-dev libxcursor-dev \
+            libxrandr-dev libxi-dev libfontconfig1-dev libfreetype-dev \
+            mesa-vulkan-drivers libvulkan1
+
+      - name: Install Rust 1.95
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.95
+          components: rustfmt
+
+      - name: Verify source and toolchain identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C filmcraft-src rev-parse HEAD)" = "$FILMCRAFT_SOURCE_SHA"
+          rustc --version
+          cargo --version
+          test -d craft-fonts/fonts
+
+      - name: Build FilmCraft CLI without optional Whisper model support
+        shell: bash
+        env:
+          CRAFT_FONTS_DIR: \${{ github.workspace }}/craft-fonts
+          CRAFT_FONTS_REQUIRED: "1"
+          CARGO_TARGET_DIR: \${{ runner.temp }}/filmcraft-cli-target
+        run: |
+          set -euo pipefail
+          cd filmcraft-src
+          cargo build --release --locked -p filmcraft-cli --no-default-features
+          test -x "$CARGO_TARGET_DIR/release/filmcraft-cli"
+          "$CARGO_TARGET_DIR/release/filmcraft-cli" --version
+          "$CARGO_TARGET_DIR/release/filmcraft-cli" help | head -n 90
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$CARGO_TARGET_DIR/release/filmcraft-cli" "$GITHUB_WORKSPACE/out/filmcraft-cli"
+          printf '%s\n' "$FILMCRAFT_SOURCE_SHA" > "$GITHUB_WORKSPACE/out/FILMCRAFT_SOURCE_SHA"
+          ldd "$GITHUB_WORKSPACE/out/filmcraft-cli" > "$GITHUB_WORKSPACE/out/ldd.txt"
+          cat "$GITHUB_WORKSPACE/out/ldd.txt"
+
+      - name: Upload the headless CLI binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: filmcraft-cli-0.21.1-headless-linux-x86_64
+          path: out/
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
