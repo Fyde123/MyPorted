@@ -1,0 +1,100 @@
+name: Test BgUtils PO Token Provider with Alternative YouTube Clients
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ytdlp-bgutil-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build and start the local BgUtils PO Token provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --single-branch --branch 2.0.2 \
+            https://github.com/Brainicism/bgutil-ytdlp-pot-provider.git \
+            "$RUNNER_TEMP/bgutil-ytdlp-pot-provider"
+          cd "$RUNNER_TEMP/bgutil-ytdlp-pot-provider/server"
+          npm ci
+          npx tsc
+          node build/main.js > "$RUNNER_TEMP/bgutil-provider.log" 2>&1 &
+          echo "$!" > "$RUNNER_TEMP/bgutil-provider.pid"
+          ready=0
+          for attempt in $(seq 1 30); do
+            if curl --silent --show-error --fail http://127.0.0.1:4416/ >/dev/null; then
+              ready=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$ready" -ne 1 ]; then
+            cat "$RUNNER_TEMP/bgutil-provider.log"
+            echo "::error::BgUtils local provider did not start."
+            exit 1
+          fi
+          echo "BGUTIL_PROVIDER_READY"
+
+      - name: Install yt-dlp and BgUtils provider plugin
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade "yt-dlp[default]" bgutil-ytdlp-pot-provider
+          python -m yt_dlp --version
+
+      - name: Test extraction using generated PO tokens and alternative player clients
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p probe-logs
+          failed=0
+          for id in zl_fONF65lk U7uzHgWO7xg JUteDaWlhA4; do
+            echo "BGUTIL_PROBE_START $id"
+            if python -m yt_dlp \
+              --verbose --no-warnings --no-playlist --simulate \
+              --print "%(id)s|%(title)s|%(duration)s" \
+              --extractor-args "youtube:player-client=mweb,tv,web_safari" \
+              "https://www.youtube.com/watch?v=$id" \
+              2>&1 | tee "probe-logs/$id.log"; then
+              echo "BGUTIL_PROBE_PASS $id"
+            else
+              echo "BGUTIL_PROBE_FAIL $id"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Preserve provider and extraction diagnostics
+        if: always()
+        shell: bash
+        run: |
+          cp "$RUNNER_TEMP/bgutil-provider.log" bgutil-provider.log 2>/dev/null || true
+        continue-on-error: true
+
+      - name: Upload BgUtils extraction diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bgutil-ytdlp-probe-logs
+          path: |
+            probe-logs/
+            bgutil-provider.log
+          retention-days: 1
