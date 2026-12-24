@@ -36,9 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import hashlib, json
+          import hashlib, json, os
           from pathlib import Path
-          root=Path("$RUNNER_TEMP/wesker-incoming")
+          root=Path(os.environ["RUNNER_TEMP"])/"wesker-incoming"
           manifest=json.loads((root/"source_archive_manifest.json").read_text())
           assert manifest.get("status")=="complete", manifest.get("status")
           assert manifest.get("completed_sources")==3, manifest.get("completed_sources")
