@@ -1,0 +1,68 @@
+name: Test YouTube Extraction with Local PO Token Browser Provider
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/ytdlp-wpc-probe.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Install yt-dlp and browser PO Token provider
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --upgrade pip
+          python -m pip install --upgrade "yt-dlp[default]" yt-dlp-getpot-wpc
+          python -m yt_dlp --version
+          echo "CHROME_PATH=\${{ steps.chrome.outputs.chrome-path }}" >> "$GITHUB_ENV"
+          test -x "\${{ steps.chrome.outputs.chrome-path }}"
+          "\${{ steps.chrome.outputs.chrome-path }}" --version
+
+      - name: Test metadata and available formats for all three new sources
+        shell: bash
+        run: |
+          set -uo pipefail
+          mkdir -p probe-logs
+          failed=0
+          for id in zl_fONF65lk U7uzHgWO7xg JUteDaWlhA4; do
+            echo "YTDLP_PROBE_START $id"
+            if python -m yt_dlp \
+              --verbose --no-warnings --no-playlist --simulate \
+              --print "%(id)s|%(title)s|%(duration)s" \
+              --extractor-args "youtubepot-wpc:browser_path=$CHROME_PATH" \
+              "https://www.youtube.com/watch?v=$id" \
+              2>&1 | tee "probe-logs/$id.log"; then
+              echo "YTDLP_PROBE_PASS $id"
+            else
+              echo "YTDLP_PROBE_FAIL $id"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Preserve extraction diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytdlp-wpc-probe-logs
+          path: probe-logs/
+          retention-days: 1
